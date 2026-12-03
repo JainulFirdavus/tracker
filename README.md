@@ -20,12 +20,13 @@ between development and the installed app; both use port 4387.
   running app and persist settings to the local JSON settings file.
 - **Documentation** displays this README inside the dashboard, including
   instructions for stopping the app.
-- **Reminders** contains dated tasks and meetings. Switch between Calendar and
+- **Calendar** contains dated tasks and meetings, with birthdays underneath. Switch between Calendar and
   List at the top, filter by type, and click an entry to edit, complete, or delete
   it. New reminders have a local start/end time and a notification lead time.
   Test notification opens a real desktop popup without saving the draft.
 - **Music** has a separate navigation section for your audio library. Import a
-  folder of supported audio files, create playlists, mark favorites, or add
+  folder of MP3 or WAV files (other formats are skipped; the reason is shown if a file can't play;
+  while a song plays, JS Buddy dances), create playlists, mark favorites, or add
   public SoundCloud track and playlist links. Local audio stays in this browser
   profile; SoundCloud playback uses its embedded player and requires an internet
   connection. Music settings include gradient themes, an optional glass effect,
@@ -33,6 +34,8 @@ between development and the installed app; both use port 4387.
   and a slider.
 - **Documentation** displays this README inside the dashboard, including
   instructions for stopping the app.
+- **JS Buddy** (Devices) controls the desk gadget: mood, screens, messages, light, notification
+  styles, watch faces, welcome screen, camera, Bluetooth and wireless firmware updates. See below.
 - **Settings** controls dashboard appearance—including the colorful Gradient
   and translucent Glass themes, each with its own intensity slider—notification
   style and live preview (save notification appearance here independently from
@@ -54,6 +57,74 @@ and the computer awake and unlocked to display them. On wake or restart, an
 undelivered alert is eligible until the event's end time; expired events are not
 replayed. Delivered alerts are recorded locally to avoid repeats after restart.
 Changing the start, end, or notification lead time rearms an event's alert.
+
+## Birthdays (and alarms)
+
+Sidebar → **Calendar**, under the calendar: name, date, optional birth year (for the age), reminder time and an optional
+early reminder 1/3/7 days before. They pop up on the laptop and on JS Buddy (birthday cake with candles
+and confetti). Saved in `alarms.json` next to `config.json`. *Test birthday* shows one immediately.
+Three alarms are built in but hidden for now - set `SHOW_ALARMS = true` in
+`src/renderer/pages/AlarmsPage.jsx` to show them again.
+
+## Weather & clock location
+
+Settings → Connected services → **Weather & clock** picks the place (Chennai, Kuala Lumpur, ...).
+The app fetches it from Open-Meteo (free, no API key, no location access) every 10 minutes for the
+header widget and sends it to JS Buddy, whose clock also switches to that place's time zone.
+
+## JS Buddy desk gadget
+
+JS Buddy is an ESP32 desk gadget with a round screen (the `deskbot` project). Everything for it is on
+the **JS Buddy** page (sidebar → Devices):
+
+| Section | What you can do |
+|---|---|
+| Status | online/offline, WiFi signal, chip temperature, what it shows |
+| Control centre | 18 expressions (hover = live preview of the glowing eyes, click = send), screens and quick actions (weather show, dance, birthday, photo) |
+| Bluetooth | *Connect via Bluetooth* (Chrome/Edge on laptop or Android; iPhone: Bluefy) - works from a hosted HTTPS dashboard too |
+| Screen | Clock, Watch face, Face, Reminders, Weather, Stats; and the screen shown after a restart |
+| Animated weather | full-screen weather character every N minutes (default 15, or off), length, *Show now* |
+| Message / Light | speech bubble; LED on/off and colour (off by default, remembered) |
+| Notifications | per reminder: face emoji or the popup's animated artwork, time on screen, optional LED blink, *Test* |
+| Faces | 7 built-in watch faces (Aurora, Ivory, Neon, Ocean, Sunset, Carbon, Flip) or upload your own picture with a layout (analog, digital, digital on top, minimal, flip clock) and colours |
+| Welcome screen | startup message, name and brand logo |
+| Camera | photo, live view, rotate |
+| Connection | buddy address, device token, default time on screen, WiFi connection on/off |
+| Firmware | wireless update: build in PlatformIO, then *Install latest build* (or choose a .bin) |
+
+What happens automatically (WiFi connection on):
+- every reminder that pops up on the laptop also appears on the buddy, in the style you chose; tap the
+  buddy's IO0 button to mark it done
+- upcoming reminders (activity, daily, and planner items due within 24 h) are sent every 20 s for the
+  countdown faces
+- the weather for the place in **Settings → Connected services** is sent every 10 min; the buddy's clock
+  follows that time zone
+- while music plays in **Music** (page or header player), the buddy shows its **dancing face**
+
+The dashboard server talks to the buddy (`/api/buddy/*`), so the token never reaches the browser.
+Settings are stored in `deskbuddy.json` next to `config.json` (development: `data/deskbuddy.json`):
+
+```json
+{
+  "enabled": true,
+  "url": "http://192.168.100.181",
+  "token": "your-device-token",
+  "showSeconds": 60,
+  "firmwareFile": "/path/to/deskbot/firmware/.pio/build/deskbot/firmware.bin",
+  "weatherShowMinutes": 15,
+  "weatherShowSeconds": 12,
+  "reminderStyles": { "hydration": { "look": "artwork", "mood": "happy", "seconds": 60, "led": "" } },
+  "types": {}
+}
+```
+
+`token` must match `DEVICE_TOKEN` in the buddy firmware. If the buddy is off, reminders still show on
+the laptop and the log notes the problem once. Built-in watch faces are in `assets/watchfaces/`
+(original designs, generated by `deskbot/firmware/tools/make_watchfaces.py`).
+
+**Hosting the dashboard elsewhere (e.g. Render):** the reminder engine, laptop popups and local files
+are part of the desktop app, and a cloud server can't reach the buddy on your home WiFi. From a hosted
+dashboard, control the buddy with **Bluetooth**.
 
 ## Stop reminders
 
@@ -93,6 +164,7 @@ cookies or browser storage. The Music library is separate:
 - `reminder-events.json`: Planner tasks, meetings, and notification delivery records.
 - `notes.json`: Saved notes and documents.
 - `activity.json`: Accumulated reminder time, pending alerts, and retry state.
+- `deskbuddy.json`: JS Buddy address, token, notification styles and firmware file path.
 - `auth.json`: Local username, random salt, and scrypt password hash. Never a plaintext password.
 
 Music files are stored in the browser's IndexedDB. Playlist names, favorites,

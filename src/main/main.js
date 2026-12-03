@@ -8,6 +8,10 @@ const { startDashboard } = require('./dashboard-server');
 const { Planner, eventReminder } = require('./planner');
 const { validateNotes } = require('./notes');
 const { createAuthentication } = require('./auth');
+const { createDeskBuddy } = require('./deskbuddy');
+const { createWeatherService } = require('./weather-service');
+const { createWatchfaces } = require('./buddy-watchfaces');
+const { createAlarms } = require('./alarms');
 
 app.setAppUserModelId("com.health.reminder");
 const isPrimaryInstance = app.requestSingleInstanceLock();
@@ -42,6 +46,56 @@ let quitting = false;
 let suspended = false;
 let locked = false;
 let lastActivitySave = 0;
+let deskBuddy;  // mirrors reminders onto the JS Buddy desk gadget (see deskbuddy.js)
+let buddyTimer;
+let weatherService;  // Open-Meteo for the dashboard header and JS Buddy (Settings -> Connected services)
+let weatherShowTimer;
+let faceCycleTimer;  // JS Buddy face rotation (chosen expressions <-> clock)
+let alarms;                 // 3 alarms + birthday reminders (alarms.json)
+const specialQueue = [];    // alarm / birthday popups waiting to be shown
+let currentSpecial = null;
+
+// Alarms and birthdays: laptop popup + JS Buddy (ringing alarm / birthday celebration)
+function checkAlarms() {
+  if (!alarms) return;
+  for (const item of alarms.due(Date.now())) {
+    if (item.kind === 'alarm') {
+      specialQueue.push({ reminder: { id: item.id, name: 'Alarm', title: item.label, message: `It's ${item.time}`, symbol: 'alarm-clock' },
+        onShown: () => deskBuddy?.alarm(item.label) });
+    } else if (item.kind === 'birthday') {
+      specialQueue.push({ reminder: { id: `${item.id}-day`, name: 'Birthday',
+        title: `Happy birthday, ${item.name}!`, message: item.age ? `${item.name} turns ${item.age} today. Send your wishes!` : 'Send your wishes today!', symbol: 'cake' },
+        onShown: () => deskBuddy?.birthday(item.name) });
+    } else {
+      specialQueue.push({ reminder: { id: `${item.id}-soon`, name: 'Birthday soon',
+        title: `${item.name}'s birthday in ${item.days} day${item.days === 1 ? '' : 's'}`,
+        message: item.age ? `Turning ${item.age}. Time to plan a gift!` : 'Time to plan a gift!', symbol: 'cake' } });
+    }
+  }
+}
+
+// Every N minutes (JS Buddy page): fresh weather + the full-screen animated weather on the buddy
+function scheduleWeatherShow() {
+  clearInterval(weatherShowTimer);
+  const { weatherShowMinutes, weatherShowSeconds } = deskBuddy.publicConfig();
+  if (!weatherShowMinutes) return;
+  weatherShowTimer = setInterval(async () => {
+    const weather = await weatherService.refresh();
+    if (weather) deskBuddy.pushWeather(weather, { show: weatherShowSeconds });
+  }, weatherShowMinutes * 60000);
+}
+
+// Every N seconds (JS Buddy page): the next chosen expression, then back to the clock
+function scheduleFaceCycle() {
+  clearInterval(faceCycleTimer);
+  const { faceCycleMoods, faceCycleSeconds } = deskBuddy.publicConfig();
+  if (!faceCycleMoods.length) return;
+  faceCycleTimer = setInterval(() => { if (!quitting) deskBuddy.faceCycleStep(); }, faceCycleSeconds * 1000);
+}
+
+function pushUpcomingToBuddy() {
+  if (deskBuddy && scheduler && planner && !quitting) deskBuddy.pushUpcoming(scheduler, planner);
+}
 
 function persistActivity(force = false) {
   if (!scheduler || (!force && Date.now() - lastActivitySave < 10000)) return;
@@ -62,7 +116,8 @@ function openDashboard() {
 function trackActivity() {
   if (quitting) return;
   scheduler.update(Date.now(), powerMonitor.getSystemIdleTime(), !suspended && !locked);
-  if (notificationWindow && (currentIsTest || currentEventId ? suspended || locked : !scheduler.canNotify(currentReminder))) {
+  checkAlarms();
+  if (notificationWindow && (currentIsTest || currentEventId || currentSpecial ? suspended || locked : !scheduler.canNotify(currentReminder))) {
     notificationWindow.close();
   }
   showNextReminder();
@@ -72,8 +127,9 @@ function trackActivity() {
 function showNextReminder(testReminder, previewSettings) {
   if (quitting || notificationWindow || !scheduler) return false;
 
-  const event = !testReminder && planner?.due(Date.now(), !suspended && !locked)[0];
-  const reminder = testReminder ?? (event ? eventReminder(event) : scheduler.dueReminders()[0]);
+  const special = !testReminder && !suspended && !locked && specialQueue.length ? specialQueue.shift() : null;
+  const event = !testReminder && !special && planner?.due(Date.now(), !suspended && !locked)[0];
+  const reminder = testReminder ?? special?.reminder ?? (event ? eventReminder(event) : scheduler.dueReminders()[0]);
   if (!reminder) return false;
   let resolveDisplay;
   const displayResult = new Promise(resolve => { resolveDisplay = resolve; });
@@ -116,6 +172,7 @@ function showNextReminder(testReminder, previewSettings) {
   currentReminder = reminder;
   currentIsTest = isTest;
   currentEventId = event?.id;
+  currentSpecial = special;
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 
   win.once('ready-to-show', () => {
@@ -123,7 +180,7 @@ function showNextReminder(testReminder, previewSettings) {
       resolveDisplay(false);
       return;
     }
-    if (isTest || event ? suspended || locked : !scheduler.canNotify(reminder)) {
+    if (isTest || event || special ? suspended || locked : !scheduler.canNotify(reminder)) {
       win.close();
       resolveDisplay(false);
       return;
@@ -132,7 +189,11 @@ function showNextReminder(testReminder, previewSettings) {
     else win.showInactive();
     displayed = win.isVisible();
     resolveDisplay(displayed);
-    if (event) {
+    if (displayed && special) special.onShown?.();
+    else if (displayed) deskBuddy?.notify(reminder, { event, isTest });
+    if (special) {
+      // alarms and birthdays are not activity reminders - nothing to reset
+    } else if (event) {
       planner.shown(event.id, Date.now());
       try {
         saveSettings(eventsPath, planner.events);
@@ -143,6 +204,7 @@ function showNextReminder(testReminder, previewSettings) {
       scheduler.shown(reminder.id);
       persistActivity(true);
     }
+    if (!isTest && !special) pushUpcomingToBuddy();  // the shown reminder restarts its countdown
     win.webContents.send('reminder:shown', notificationDuration);
     closeTimer = setTimeout(() => win.close(), notificationDuration);
   });
@@ -154,13 +216,14 @@ function showNextReminder(testReminder, previewSettings) {
     currentReminder = undefined;
     currentIsTest = false;
     currentEventId = undefined;
+    currentSpecial = null;
     showNextReminder();
   });
   win.webContents.on('render-process-gone', (_event, details) => {
     console.error(`Reminder renderer stopped for "${reminder.name}":`, details.reason);
     if (!displayed) resolveDisplay(false);
     if (event) planner.failed(event.id, Date.now());
-    else if (!isTest) scheduler.failed(reminder.id);
+    else if (!isTest && !special) scheduler.failed(reminder.id);
     if (!win.isDestroyed()) win.close();
   });
 
@@ -182,7 +245,7 @@ function showNextReminder(testReminder, previewSettings) {
     console.error(`Failed to show reminder "${reminder.name}":`, error);
     if (!displayed) resolveDisplay(false);
     if (event) planner.failed(event.id, Date.now());
-    else if (!isTest) scheduler.failed(reminder.id);
+    else if (!isTest && !special) scheduler.failed(reminder.id);
     if (!win.isDestroyed()) win.close();
   });
   return displayResult;
@@ -199,11 +262,23 @@ app.on('before-quit', () => {
   quitting = true;
   clearTimeout(closeTimer);
   clearInterval(trackingTimer);
+  clearInterval(buddyTimer);
+  weatherService?.stop();
+  clearInterval(weatherShowTimer);
+  clearInterval(faceCycleTimer);
   if (dashboardServer) dashboardServer.close();
 });
 
 async function startApplication() {
   fs.mkdirSync(path.dirname(configPath), { recursive: true });
+  alarms = createAlarms(path.join(path.dirname(configPath), 'alarms.json'));
+  deskBuddy = createDeskBuddy(path.join(path.dirname(configPath), 'deskbuddy.json'), {
+    iconDir: path.join(rootPath, 'assets', 'img')  // same artwork as the laptop popups
+  });
+  weatherService = createWeatherService({
+    getLocationId: () => settings?.weatherLocation,
+    onUpdate: (weather) => deskBuddy.pushWeather(weather)  // buddy clock + weather faces follow it
+  });
   if (!fs.existsSync(configPath)) {
     const defaults = validateSettings(JSON.parse(fs.readFileSync(path.join(rootPath, 'assets', 'config.json'), 'utf8')));
     saveSettings(configPath, defaults);
@@ -259,6 +334,7 @@ async function startApplication() {
       planner = updated;
       if (currentEventId && notificationWindow) notificationWindow.close();
       trackActivity();
+      pushUpcomingToBuddy();
     },
     onTestEvent: (event) => {
       if (quitting || notificationWindow || suspended || locked) return false;
@@ -275,7 +351,25 @@ async function startApplication() {
       settings = updated;
       if (notificationWindow) notificationWindow.close();
       trackActivity();
+      pushUpcomingToBuddy();
     },
+    buddy: deskBuddy,
+    alarms: {
+      get: () => ({ ...alarms.get(), upcoming: alarms.upcomingBirthdays() }),
+      save: (input) => ({ ...alarms.save(input), upcoming: alarms.upcomingBirthdays() }),
+      test: (kind) => {
+        specialQueue.push(kind === 'birthday'
+          ? { reminder: { id: 'bday-test', name: 'Birthday', title: 'Happy birthday!', message: 'This is how birthdays look.', symbol: 'cake' }, onShown: () => deskBuddy?.birthday('Test') }
+          : { reminder: { id: 'alarm-test', name: 'Alarm', title: 'Test alarm', message: 'This is how alarms look.', symbol: 'alarm-clock' }, onShown: () => deskBuddy?.alarm('Test alarm') });
+        showNextReminder();
+        return true;
+      }
+    },
+    buddyReminders: () => settings.reminders,
+    watchfaces: createWatchfaces(path.join(rootPath, 'assets', 'watchfaces')),
+    weather: weatherService,
+    onWeatherLocation: () => weatherService.refresh(),
+    onBuddyConfig: () => { scheduleWeatherShow(); scheduleFaceCycle(); },
     getStatus: () => ({
       available: !suspended && !locked,
       idleSeconds: powerMonitor.getSystemIdleTime(),
@@ -296,6 +390,11 @@ async function startApplication() {
   });
   trackActivity();
   trackingTimer = setInterval(trackActivity, 1000);
+  pushUpcomingToBuddy();
+  buddyTimer = setInterval(pushUpcomingToBuddy, 20000);
+  weatherService.start();
+  scheduleWeatherShow();
+  scheduleFaceCycle();
   console.log('Settings dashboard: http://127.0.0.1:4387');
   if (app.isPackaged || devServerUrl) openDashboard();
 }

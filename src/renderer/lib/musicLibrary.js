@@ -1,12 +1,16 @@
 const databaseName = "little-reset-audio";
 const storeName = "tracks";
 export const MAX_AUDIO_BYTES = 104857600;
-const supportedAudio = /\.(aac|flac|m4a|mp3|ogg|opus|wav|webm)$/i;
+// Only MP3 and WAV: every browser plays them, so imported tracks never fail on format.
+export const AUDIO_ACCEPT = ".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav,audio/wave";
+const supportedExtension = /\.(mp3|wav)$/i;
+const supportedTypes = new Set(["audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"]);
 
 export function isAudioFile(file) {
-  return Boolean(
-    file && (file.type.startsWith("audio/") || supportedAudio.test(file.name)),
-  );
+  if (!file) return false;
+  // Trust the extension when there is one; fall back to the MIME type for extension-less files.
+  if (/\.[a-z0-9]+$/i.test(file.name)) return supportedExtension.test(file.name);
+  return supportedTypes.has(file.type);
 }
 
 function openDatabase() {

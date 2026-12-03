@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { loadAudioFile } from "../lib/musicLibrary";
+import { mediaErrorMessage, playErrorMessage } from "../lib/audioErrors";
+import { reportMusic } from "../lib/buddyMusic";
 
 const formatTime = (seconds) => {
   if (!Number.isFinite(seconds)) return "0:00";
@@ -51,9 +53,32 @@ export function MusicPlayer({ music, onVolumeChange }) {
       window.removeEventListener("music:theme-preview", previewTheme);
   }, []);
 
+  // Revoke the old blob URL only after <audio> has switched to the new one (see MusicPage).
+  useEffect(() => {
+    if (!source) return undefined;
+    return () => URL.revokeObjectURL(source);
+  }, [source]);
+
+  const reloadAttempted = useRef(false);
+
+  async function recoverFromAudioError(element) {
+    if (element.error?.code === 1 || !music?.trackName) return;
+    if (!reloadAttempted.current) {
+      reloadAttempted.current = true;
+      const file = await loadAudioFile().catch(() => null);
+      if (file) {
+        setSource(URL.createObjectURL(file));
+        setMessage("Reloaded - press Play again");
+        return;
+      }
+    }
+    const reason = mediaErrorMessage(element, music.trackName);
+    if (reason) setMessage(reason);
+  }
+
   useEffect(() => {
     let cancelled = false;
-    let objectUrl;
+    reloadAttempted.current = false;
     setPlaying(false);
     setPosition(0);
     if (!music?.trackName) {
@@ -71,8 +96,7 @@ export function MusicPlayer({ music, onVolumeChange }) {
           setMessage("Audio file unavailable. Choose it again in Music.");
           return;
         }
-        objectUrl = URL.createObjectURL(file);
-        setSource(objectUrl);
+        setSource(URL.createObjectURL(file));
         setMessage("Ready to play");
       })
       .catch((error) => {
@@ -83,7 +107,6 @@ export function MusicPlayer({ music, onVolumeChange }) {
       });
     return () => {
       cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [music?.trackName, music?.trackSizeBytes]);
 
@@ -130,8 +153,10 @@ export function MusicPlayer({ music, onVolumeChange }) {
         window.dispatchEvent(
           new CustomEvent("music:other-play", { detail: "header" }),
         );
-      } catch {
-        setMessage("This audio format could not be played.");
+      } catch (error) {
+        if (error?.name === "NotSupportedError") return recoverFromAudioError(audio.current);
+        const reason = playErrorMessage(error, audio.current, music?.trackName);
+        if (reason) setMessage(reason);
       }
     } else audio.current.pause();
   }
@@ -219,6 +244,7 @@ export function MusicPlayer({ music, onVolumeChange }) {
             ref={audio}
             src={source || undefined}
             preload="metadata"
+            onError={(event) => recoverFromAudioError(event.currentTarget)}
             onLoadedMetadata={(event) =>
               setDuration(event.currentTarget.duration)
             }
@@ -228,11 +254,16 @@ export function MusicPlayer({ music, onVolumeChange }) {
             onPlay={() => {
               setPlaying(true);
               setMessage("Now playing");
+              reportMusic("header", true, music?.trackName);
             }}
-            onPause={() => setPlaying(false)}
+            onPause={() => {
+              setPlaying(false);
+              reportMusic("header", false);
+            }}
             onEnded={() => {
               setPlaying(false);
               setPosition(0);
+              reportMusic("header", false);
             }}
           />
           <span className="music-player-icon">

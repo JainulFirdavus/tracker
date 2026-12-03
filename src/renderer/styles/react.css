@@ -4385,3 +4385,197 @@ main {
   margin: 0;
   font-size: 11px;
 }
+
+/* ---------------------------------------------------------------- JS Buddy page */
+.buddy-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--dash-line);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.buddy-status p { margin: 0; }
+.buddy-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #34c759;
+  box-shadow: 0 0 0 4px rgb(52 199 89 / 18%);
+}
+.buddy-status.is-offline .buddy-dot { background: #ff453a; box-shadow: 0 0 0 4px rgb(255 69 58 / 18%); }
+.buddy-notice {
+  margin: -6px 0 18px;
+  color: var(--dash-accent);
+  font-size: 13px;
+}
+.buddy-panel { display: grid; gap: 12px; }
+.buddy-grid { display: grid; gap: 8px; }
+.buddy-grid-8 { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.buddy-grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.buddy-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 4px;
+  border: 1px solid var(--dash-line);
+  border-radius: 12px;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.buddy-tile span { font-size: 24px; line-height: 1.1; }
+.buddy-tile.is-on, .buddy-panel button.is-on { outline: 2px solid var(--dash-accent); outline-offset: -1px; }
+.buddy-inline { display: flex; align-items: center; gap: 10px; font-size: 13px; white-space: nowrap; }
+.buddy-inline select, .buddy-row select { width: auto; min-width: 140px; }
+.buddy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.buddy-row button, .buddy-form button { display: inline-flex; align-items: center; gap: 6px; }
+.buddy-panel textarea { min-height: 72px; resize: vertical; }
+.buddy-panel input[type="color"] { width: 54px; height: 38px; padding: 2px; }
+.buddy-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 24px; }
+.buddy-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; }
+.buddy-form label { display: grid; gap: 5px; font-size: 13px; }
+.buddy-form .login-toggle { display: flex; align-items: center; gap: 8px; }
+.buddy-weather { margin: 0; font-size: 13px; }
+.buddy-badge {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--dash-accent);
+  color: #fff;
+  font-size: 11px;
+}
+.buddy-path { flex: 1 1 320px; min-width: 0; }
+.buddy-camera {
+  display: grid;
+  place-items: center;
+  max-width: 420px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #000;
+}
+.buddy-camera img { max-width: 100%; max-height: 100%; transition: transform 0.2s; }
+@media (max-width: 720px) {
+  .buddy-grid-8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .buddy-grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.buddy-grid-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.buddy-styles { display: grid; gap: 12px; }
+.buddy-style { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--dash-line); border-radius: 12px; }
+.buddy-emoji-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.buddy-emoji {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 20px;
+}
+.buddy-emoji.is-on { border-color: var(--dash-accent); background: rgb(127 127 255 / 12%); }
+.buddy-emoji-row .muted { margin-left: 8px; font-size: 12px; }
+.buddy-face-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.buddy-face { display: grid; gap: 8px; justify-items: center; margin: 0; padding: 12px; border: 1px solid var(--dash-line); border-radius: 14px; }
+.buddy-face.is-on { outline: 2px solid var(--dash-accent); outline-offset: -1px; }
+.buddy-face img, .buddy-upload-preview img { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; box-shadow: 0 6px 18px rgb(0 0 0 / 25%); }
+.buddy-face figcaption { display: flex; flex-direction: column; align-items: center; font-size: 13px; }
+.buddy-face figcaption .muted { font-size: 11px; }
+.buddy-upload { display: grid; grid-template-columns: 140px 1fr; gap: 16px; align-items: center; padding-top: 6px; }
+.buddy-upload-preview { display: grid; place-items: center; width: 130px; height: 130px; border: 1px dashed var(--dash-line); border-radius: 50%; font-size: 11px; }
+.buddy-installed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.buddy-chip { display: inline-flex; align-items: center; border: 1px solid var(--dash-line); border-radius: 999px; overflow: hidden; }
+.buddy-chip.is-on { border-color: var(--dash-accent); }
+.buddy-chip button { padding: 4px 10px; border: 0; background: transparent; font-size: 12px; }
+@media (max-width: 720px) {
+  .buddy-grid-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .buddy-upload { grid-template-columns: 1fr; }
+}
+
+/* ---------------------------------------------------------------- Alarms & birthdays */
+.alarm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.alarm-card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--dash-line); border-radius: 16px; opacity: 0.75; }
+.alarm-card.is-on { opacity: 1; border-color: var(--dash-accent); box-shadow: 0 8px 24px rgb(80 90 200 / 12%); }
+.alarm-top { display: flex; align-items: center; gap: 10px; }
+.alarm-top input[type="time"] { flex: 1; font-size: 28px; font-weight: 700; padding: 4px 8px; border: 0; background: transparent; }
+.alarm-switch { position: relative; width: 42px; height: 24px; flex: none; }
+.alarm-switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.alarm-switch span[aria-hidden] { position: absolute; inset: 0; border-radius: 999px; background: var(--dash-line); transition: background 0.2s; pointer-events: none; }
+.alarm-switch span[aria-hidden]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.2s; box-shadow: 0 1px 3px rgb(0 0 0 / 25%); }
+.alarm-switch input:checked + span[aria-hidden] { background: var(--dash-accent); }
+.alarm-switch input:checked + span[aria-hidden]::after { transform: translateX(18px); }
+.alarm-label { font-size: 13px; }
+.alarm-days { display: flex; gap: 4px; }
+.alarm-days button { flex: 1; padding: 6px 0; border: 1px solid var(--dash-line); border-radius: 8px; background: transparent; font-size: 11px; }
+.alarm-days button.is-on { background: var(--dash-accent); border-color: var(--dash-accent); color: #fff; }
+.alarm-card .muted { margin: 0; font-size: 12px; }
+.birthday-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.birthday-list li { display: grid; grid-template-columns: 70px auto 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--dash-line); border-radius: 10px; font-size: 13px; }
+.birthday-list li button { border: 0; background: transparent; }
+.birthday-date { font-weight: 700; color: var(--dash-accent); }
+.alarm-save { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+/* ---------------------------------------------------------------- JS Buddy control centre */
+.buddy-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 22px;
+  margin: 0 0 26px;
+  padding: 20px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, #141826, #0b0d16);
+  color: #e8ecff;
+  box-shadow: 0 18px 40px rgb(10 12 30 / 35%);
+}
+.buddy-control h2 { margin: 0; font-size: 18px; color: #fff; }
+.buddy-control .kicker { color: #7f8cff; }
+.buddy-control .muted { color: #9aa3c7; font-size: 12px; }
+.buddy-control a { color: #8fd8ff; }
+.buddy-control select { background: #1c2133; color: #e8ecff; border-color: #2a3150; }
+.buddy-control-main { display: grid; gap: 14px; align-content: start; }
+.buddy-control-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.buddy-control-sub { margin-top: 4px !important; font-size: 15px !important; }
+.buddy-expressions { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.buddy-chip-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 4px 8px;
+  border: 1px solid #262c45;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #1b2032, #151927);
+  color: #cdd3f5;
+  font-size: 11px;
+  text-transform: capitalize;
+  transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.buddy-chip-tile span { font-size: 24px; line-height: 1.1; filter: drop-shadow(0 2px 6px rgb(0 0 0 / 45%)); }
+.buddy-chip-tile:hover { transform: translateY(-2px); border-color: #3c4a8a; box-shadow: 0 6px 16px rgb(60 120 255 / 18%); }
+.buddy-chip-tile.is-on { border-color: #5ad8ff; box-shadow: 0 0 0 1px #5ad8ff inset, 0 0 18px rgb(90 216 255 / 30%); color: #fff; }
+.buddy-control-preview { display: grid; justify-items: center; align-content: start; gap: 12px; text-align: center; }
+.buddy-device {
+  display: grid;
+  justify-items: center;
+  padding: 18px;
+  border-radius: 34px;
+  background: linear-gradient(160deg, #3a3f52, #1d2030);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 12%), 0 16px 32px rgb(0 0 0 / 45%);
+}
+.buddy-device-screen { border-radius: 50%; padding: 6px; background: #05060a; box-shadow: inset 0 0 0 2px #2b3046; }
+.buddy-device-screen canvas { display: block; border-radius: 50%; }
+.buddy-device-label { margin: 10px 0 0; color: #9aa3c7; font-size: 12px; text-transform: capitalize; }
+@media (max-width: 900px) {
+  .buddy-control { grid-template-columns: 1fr; }
+}
+
+/* Birthdays section under the calendar */
+.calendar-birthdays {
+  margin-top: 28px;
+}
+.planner-legend .birthday-dot {
+  background: #a0527a;
+}

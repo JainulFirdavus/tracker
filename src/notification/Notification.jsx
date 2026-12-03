@@ -1,7 +1,7 @@
 
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, X, CalendarClock, ClipboardCheck } from 'lucide-react';
+import { AlarmClock, ArrowRight, Cake, X, CalendarClock, ClipboardCheck } from 'lucide-react';
 
 export function Notification({ params, bridge }) {
   const [delivery, setDelivery] = useState(null);
@@ -10,7 +10,7 @@ export function Notification({ params, bridge }) {
   const dismissed = useRef(false);
   const dismissTimer = useRef(null);
   const preview = params.get('preview') === '1';
-  const Symbol = params.get('symbol') === 'calendar-clock' ? CalendarClock : ClipboardCheck;
+  const Symbol = { 'calendar-clock': CalendarClock, 'alarm-clock': AlarmClock, cake: Cake }[params.get('symbol')] ?? ClipboardCheck;
 
   useLayoutEffect(() => {
     const opacity = Number(params.get('opacity') ?? 100);

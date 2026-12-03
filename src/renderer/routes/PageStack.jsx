@@ -10,6 +10,7 @@ const PlannerPage = lazy(() => import("../pages/PlannerPage"));
 const NotesPage = lazy(() => import("../pages/NotesPage"));
 const OverviewPage = lazy(() => import("../pages/OverviewPage"));
 const MusicPage = lazy(() => import("../pages/MusicPage"));
+const BuddyPage = lazy(() => import("../pages/BuddyPage"));
 
 export function PageStack() {
   const location = useLocation();
@@ -31,7 +32,7 @@ export function PageStack() {
     activeSection.current.classList.add("route-arrive");
   }, [page, location.search]);
 
-  if (!page) return <Navigate to="/overview" replace />;
+  if (!page) return <Navigate to={location.pathname.startsWith("/alarms") ? "/planner" : "/overview"} replace />;
   return (
     <>
       <section
@@ -68,7 +69,7 @@ export function PageStack() {
         hidden={page !== "planner"}
       >
         {(visitedPages.has("planner") || page === "planner") && (
-          <Suspense fallback={<PageLoading label="Loading reminders" />}>
+          <Suspense fallback={<PageLoading label="Loading calendar" />}>
             <PlannerPage active={page === "planner"} />
           </Suspense>
         )}
@@ -105,6 +106,19 @@ export function PageStack() {
         {(visitedPages.has("music") || page === "music") && (
           <Suspense fallback={<PageLoading label="Loading music" />}>
             <MusicPage preferences={preferences} />
+          </Suspense>
+        )}
+      </section>
+      <section
+        ref={page === "buddy" ? activeSection : null}
+        id="page-buddy"
+        className="page route-view"
+        aria-label="JS Buddy"
+        hidden={page !== "buddy"}
+      >
+        {(visitedPages.has("buddy") || page === "buddy") && (
+          <Suspense fallback={<PageLoading label="Loading JS Buddy" />}>
+            <BuddyPage active={page === "buddy"} />
           </Suspense>
         )}
       </section>

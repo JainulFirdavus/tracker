@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Cloud,
@@ -8,7 +8,6 @@ import {
   Wind,
 } from "lucide-react";
 import { request } from "../lib/api";
-import { getCurrentWeather, getLocationError } from "../lib/weather";
 import { IconButton } from "../components/IconButton";
 import { MusicPlayer } from "../components/MusicPlayer";
 
@@ -29,18 +28,30 @@ export function SiteHeader({
   const [weatherError, setWeatherError] = useState("");
   const [weatherLoading, setWeatherLoading] = useState(false);
 
+  // Weather for the place chosen in Settings -> Connected services (fetched by the app, no location access)
   async function loadWeather() {
-    if (weatherLoading) return;
     setWeatherLoading(true);
     setWeatherError("");
     try {
-      setWeather(await getCurrentWeather());
+      const result = await request("/api/weather");
+      setWeather(result.weather);
+      if (!result.weather) setWeatherError(result.error || "Weather unavailable.");
     } catch (failure) {
-      setWeatherError(getLocationError(failure));
+      setWeatherError(failure.message);
     } finally {
       setWeatherLoading(false);
     }
   }
+
+  useEffect(() => {
+    loadWeather();
+    const timer = setInterval(loadWeather, 10 * 60 * 1000);
+    window.addEventListener("weather:changed", loadWeather);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("weather:changed", loadWeather);
+    };
+  }, []);
 
   async function logout() {
     try {
@@ -76,23 +87,23 @@ export function SiteHeader({
         aria-label={
           weatherError ||
           (weather
-            ? `Refresh local weather. ${weather.temperature}${weather.temperatureUnit}, humidity ${weather.humidity} percent, wind ${weather.windSpeed} ${weather.windSpeedUnit}.`
-            : "Get local weather. Your location is only used to request current conditions.")
+            ? `Refresh weather for ${weather.city}. ${weather.temperature}${weather.temperatureUnit}, ${weather.description}, humidity ${weather.humidity} percent, wind ${weather.windSpeed} ${weather.windSpeedUnit}.`
+            : "Refresh weather.")
         }
         title={
-          weatherError || "Select to get current weather for your location."
+          weatherError || (weather ? `${weather.city} - ${weather.description}. Change the place in Settings.` : "Weather")
         }
       >
         <Cloud className="weather-symbol" size={24} aria-hidden="true" />
         <span>
           <strong>
             {weather
-              ? `${weather.temperature}${weather.temperatureUnit}`
+              ? `${Math.round(weather.temperature)}${weather.temperatureUnit} ${weather.city}`
               : "Weather"}
           </strong>
           <small>
-            {weatherLoading ? (
-              "Getting local weather..."
+            {weatherLoading && !weather ? (
+              "Getting weather..."
             ) : weather ? (
               <>
                 <span>
@@ -105,7 +116,7 @@ export function SiteHeader({
                 </span>
               </>
             ) : (
-              weatherError || "Select for local weather"
+              weatherError || "Weather unavailable"
             )}
           </small>
         </span>

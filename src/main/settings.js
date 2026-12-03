@@ -1,4 +1,5 @@
 const fs = require("node:fs");
+const { LOCATIONS, DEFAULT_LOCATION } = require("./weather-service");
 
 const themes = ["glass", "daylight", "midnight", "sunset"];
 const dashboardThemes = [
@@ -74,6 +75,9 @@ function validateSettings(input) {
   const dashboardFont = input.dashboardFont ?? "system";
   if (!dashboardFonts.includes(dashboardFont))
     throw new Error("Choose a valid dashboard font.");
+  const weatherLocation = input.weatherLocation ?? DEFAULT_LOCATION;
+  if (!LOCATIONS.some((location) => location.id === weatherLocation))
+    throw new Error("Choose a weather location from the list.");
   const notificationSize = input.notificationSize ?? "medium";
   if (!["small", "medium", "large"].includes(notificationSize)) {
     throw new Error("Choose a small, medium, or large notification size.");
@@ -193,6 +197,7 @@ function validateSettings(input) {
     dashboardGradientIntensity,
     dashboardGlassIntensity,
     dashboardFont,
+    weatherLocation,
     music,
     loginEnabled: input.loginEnabled ?? false,
     reminders,

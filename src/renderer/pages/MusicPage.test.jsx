@@ -23,6 +23,7 @@ const libraryMocks = vi.hoisted(() => ({
 
 vi.mock("../lib/musicLibrary", () => ({
   MAX_AUDIO_BYTES: 104857600,
+  AUDIO_ACCEPT: ".mp3,.wav",
   deleteLibraryFile: libraryMocks.deleteLibraryFile,
   loadAudioFile: libraryMocks.loadAudioFile,
   isAudioFile: (file) => file.type.startsWith("audio/"),

@@ -1,4 +1,5 @@
-import { ArrowRight, Cloud, Plus, Type } from "lucide-react";
+import { ArrowRight, Bot, Cloud, Type } from "lucide-react";
+import { request } from "../lib/api";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { NotificationPreview } from "../components/NotificationPreview";
@@ -289,30 +290,22 @@ export function SettingsPage({ preferences, activityReminders }) {
           <p className="muted">Optional services and future connections.</p>
         </header>
         <div className="integration-grid">
+          <WeatherService />
           <section className="panel integration-card">
             <div className="integration-heading">
               <span className="integration-symbol">
-                <Cloud aria-hidden="true" />
+                <Bot aria-hidden="true" />
               </span>
-              <span className="pill">NOT CONNECTED</span>
+              <span className="pill">DEVICE</span>
             </div>
-            <h3>Weather</h3>
-            <p className="muted">A quick glance at the day outside.</p>
-            <p className="privacy-tag">
-              No location access. No weather requests.
-            </p>
-          </section>
-          <section className="panel integration-card">
-            <div className="integration-heading">
-              <span className="integration-symbol">
-                <Plus aria-hidden="true" />
-              </span>
-              <span className="pill">PLANNED</span>
-            </div>
-            <h3>More real-time trackers</h3>
+            <h3>JS Buddy</h3>
             <p className="muted">
-              Room for the signals that matter to your day.
+              Reminders, weather and the clock on your desk gadget.
             </p>
+            <Link className="section-link command-button" to="/buddy">
+              Open JS Buddy
+              <ArrowRight size={14} aria-hidden="true" />
+            </Link>
           </section>
         </div>
       </section>
@@ -329,5 +322,69 @@ export function SettingsPage({ preferences, activityReminders }) {
         </header>
       </section>
     </>
+  );
+}
+
+// Settings -> Connected services: the place used for the header weather and the JS Buddy
+// clock (time zone) and weather faces. Weather comes from Open-Meteo - no API key.
+function WeatherService() {
+  const [state, setState] = useState(null);
+  const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    request("/api/weather").then(setState).catch((failure) => setMessage(failure.message));
+  }, []);
+
+  async function choose(location) {
+    setSaving(true);
+    setMessage("");
+    try {
+      const result = await request("/api/weather-location", {
+        method: "PUT",
+        body: JSON.stringify({ weatherLocation: location }),
+      });
+      setState(result);
+      setMessage("Saved. JS Buddy's clock and weather will follow this place.");
+      window.dispatchEvent(new Event("weather:changed"));
+    } catch (failure) {
+      setMessage(failure.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const weather = state?.weather;
+  return (
+    <section className="panel integration-card">
+      <div className="integration-heading">
+        <span className="integration-symbol">
+          <Cloud aria-hidden="true" />
+        </span>
+        <span className="pill">{weather ? "CONNECTED" : "OPEN-METEO"}</span>
+      </div>
+      <h3>Weather &amp; clock</h3>
+      <label className="font-family-select">
+        <span className="muted">Location</span>
+        <select
+          value={state?.location ?? ""}
+          disabled={!state || saving}
+          onChange={(event) => choose(event.target.value)}
+        >
+          {(state?.locations ?? []).map((location) => (
+            <option key={location.id} value={location.id}>
+              {location.name}, {location.country}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted">
+        {weather
+          ? `${Math.round(weather.temperature)}${weather.temperatureUnit} ${weather.description} · humidity ${weather.humidity}% · ${weather.timezone}`
+          : state?.error || "Loading weather..."}
+      </p>
+      <p className="privacy-tag">Free Open-Meteo data. No API key, no location access.</p>
+      {message && <p role="status">{message}</p>}
+    </section>
   );
 }

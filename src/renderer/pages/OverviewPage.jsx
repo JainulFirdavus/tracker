@@ -48,7 +48,7 @@ export default function OverviewPage({ active, reminders, trackerStatus, tracker
     <div className="planner-heading overview-heading">
       <div><p className="kicker">COMMAND CENTER</p><h1 tabIndex={-1}>Overview</h1><p className="overview-intro">Your reminders, schedule, and notes at a glance.</p></div>
       <div className="overview-shortcuts">
-        <Link className="secondary-button command-button" to="/planner"><CalendarDays size={16} aria-hidden="true" />Reminders</Link>
+        <Link className="secondary-button command-button" to="/planner"><CalendarDays size={16} aria-hidden="true" />Calendar</Link>
         <Link className="secondary-button command-button" to="/notes"><FileText size={16} aria-hidden="true" />Notes</Link>
       </div>
     </div>

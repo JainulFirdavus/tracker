@@ -448,11 +448,11 @@ it("lists current routines, scheduled items, and notes in Overview and opens the
     screen.getByRole("button", { name: "Open quick navigation" }),
   );
   expect(
-    screen.getByRole("link", { name: "Go to Reminders" }),
+    screen.getByRole("link", { name: "Go to Calendar" }),
   ).toBeInTheDocument();
   await user.keyboard("{Escape}");
   expect(
-    screen.queryByRole("link", { name: "Go to Reminders" }),
+    screen.queryByRole("link", { name: "Go to Calendar" }),
   ).not.toBeInTheDocument();
 });
 

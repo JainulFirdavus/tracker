@@ -5,6 +5,7 @@ const { validateSettings } = require("./settings");
 const { validateEvents } = require("./planner");
 const { validateNotes } = require("./notes");
 const { createAuthentication } = require("./auth");
+const { handleBuddyRoute } = require("./buddy-routes");
 
 const staticFiles = {
   "/": ["renderer-dist/index.html", "text/html"],
@@ -27,6 +28,13 @@ function createDashboardServer({
   onSaveDashboardTheme,
   getNotes,
   onSaveNotes,
+  buddy,
+  buddyReminders,
+  watchfaces,
+  weather,
+  onBuddyConfig,
+  alarms,
+  onWeatherLocation,
   authentication = createAuthentication(),
 }) {
   return http.createServer(async (req, res) => {
@@ -37,7 +45,7 @@ function createDashboardServer({
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com; frame-src 'self' https://w.soundcloud.com; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'self'",
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com; frame-src 'self' https://w.soundcloud.com; frame-ancestors 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'",
     );
     function json(status, data) {
       res.writeHead(status, {
@@ -105,6 +113,55 @@ function createDashboardServer({
         (route.startsWith("/api/") || route === "/documentation")
       ) {
         return json(401, { error: "Sign in to access your dashboard." });
+      }
+      if (route === "/api/alarms" || route === "/api/alarms/test") {
+        if (!alarms) return json(503, { error: "Alarms are unavailable." });
+        if (req.method === "GET" && route === "/api/alarms") return json(200, alarms.get());
+        if (req.method !== "PUT" && req.method !== "POST") return json(405, { error: "Use GET or PUT." });
+        if (!validWrite)
+          return json(403, { error: "Alarms must be saved from the local dashboard using JSON." });
+        let body = "";
+        for await (const chunk of req) {
+          body += chunk;
+          if (Buffer.byteLength(body) > 65536) return json(413, { error: "Request is too large." });
+        }
+        try {
+          const input = JSON.parse(body || "{}");
+          if (route === "/api/alarms/test") return json(200, { ok: alarms.test(input.kind) });
+          return json(200, alarms.save(input));
+        } catch (error) {
+          return json(400, { error: error.message });
+        }
+      }
+      if (req.method === "GET" && route === "/api/weather") {
+        if (!weather) return json(503, { error: "Weather is unavailable." });
+        return json(200, await weather.current());
+      }
+      if (req.method === "PUT" && route === "/api/weather-location") {
+        if (!validWrite)
+          return json(403, { error: "Settings must be saved from the local dashboard using JSON." });
+        let body = "";
+        for await (const chunk of req) {
+          body += chunk;
+          if (Buffer.byteLength(body) > 1024) return json(413, { error: "Request is too large." });
+        }
+        let settings;
+        try {
+          const input = JSON.parse(body);
+          settings = validateSettings({ ...getSettings(), weatherLocation: input?.weatherLocation });
+        } catch (error) {
+          return json(400, { error: error.message });
+        }
+        await (onSaveDashboardTheme ?? onSave)(settings);
+        await onWeatherLocation?.();
+        return json(200, weather ? await weather.current() : { location: settings.weatherLocation });
+      }
+      if (route.startsWith("/api/buddy/")) {
+        await handleBuddyRoute({
+          req, res, route, json, buddy, reminders: buddyReminders, watchfaces, weather, onConfig: onBuddyConfig,
+          sameOrigin: hosts.some((host) => req.headers.origin === `http://${host}`),
+        });
+        return;
       }
       if (req.method === "GET" && route === "/api/settings") {
         const settings = getSettings();

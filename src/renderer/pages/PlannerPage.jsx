@@ -15,8 +15,34 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { EventEditor } from "../components/EventEditor";
 import { IconButton } from "../components/IconButton";
 import { request } from "../lib/api";
+import AlarmsPage from "./AlarmsPage";
 
 const plugins = [dayGridPlugin, listPlugin, interactionPlugin];
+const BIRTHDAY_COLOR = "#a0527a";
+
+// Birthdays repeat every year: one all-day 🎂 entry per year around today
+// (29 Feb falls on 28 Feb in other years).
+function birthdayEvents(birthdays, now = new Date()) {
+  const out = [];
+  for (let year = now.getFullYear() - 2; year <= now.getFullYear() + 5; year += 1) {
+    for (const b of birthdays) {
+      const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+      const day = b.month === 2 && b.day === 29 && !leap ? 28 : b.day;
+      const turns = b.year ? year - b.year : null;
+      out.push({
+        id: `birthday-${b.id}-${year}`,
+        title: `🎂 ${b.name}${turns && turns > 0 ? ` turns ${turns}` : ""}`,
+        start: `${year}-${String(b.month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+        allDay: true,
+        classNames: ["planner-birthday"],
+        backgroundColor: BIRTHDAY_COLOR,
+        borderColor: BIRTHDAY_COLOR,
+        extendedProps: { birthday: true },
+      });
+    }
+  }
+  return out;
+}
 
 export default function PlannerPage({ active }) {
   const calendar = useRef(null);
@@ -32,6 +58,7 @@ export default function PlannerPage({ active }) {
   const [filter, setFilter] = useState("all");
   const [completed, setCompleted] = useState(false);
   const [editor, setEditor] = useState(null);
+  const [birthdays, setBirthdays] = useState([]);
 
   useEffect(() => {
     if (!active || editor) return;
@@ -100,12 +127,13 @@ export default function PlannerPage({ active }) {
       (filter === "all" || event.type === filter) &&
       (completed || !event.completed),
   );
+  const shownBirthdays = filter === "all" || filter === "birthday" ? birthdayEvents(birthdays) : [];
   return (
     <>
       <div className="planner-heading">
         <div>
           <p className="kicker">YOUR SCHEDULE</p>
-          <h1 tabIndex={-1}>Reminders</h1>
+          <h1 tabIndex={-1}>Calendar</h1>
         </div>
         <div className="view-switch" role="group" aria-label="Reminder view">
           {[
@@ -169,6 +197,7 @@ export default function PlannerPage({ active }) {
               <option value="all">All reminders</option>
               <option value="task">Tasks</option>
               <option value="meeting">Meetings</option>
+              <option value="birthday">Birthdays</option>
             </select>
           </label>
           <label className="planner-check">
@@ -190,6 +219,10 @@ export default function PlannerPage({ active }) {
         <span>
           <b className="meeting-dot" />
           Meeting
+        </span>
+        <span>
+          <b className="birthday-dot" />
+          Birthday
         </span>
         <span id="planner-count">
           {visible.length} {visible.length === 1 ? "reminder" : "reminders"}
@@ -224,7 +257,7 @@ export default function PlannerPage({ active }) {
           firstDay={1}
           nowIndicator
           noEventsContent="No reminders this month"
-          events={visible.map((event) => ({
+          events={[...shownBirthdays, ...visible.map((event) => ({
             ...event,
             classNames: [
               event.type === "meeting" ? "planner-meeting" : "planner-task",
@@ -232,13 +265,17 @@ export default function PlannerPage({ active }) {
             ],
             backgroundColor: event.type === "meeting" ? "#316d94" : "#36765c",
             borderColor: event.type === "meeting" ? "#316d94" : "#36765c",
-          }))}
+          }))]}
           datesSet={(info) => setTitle(info.view.title)}
           dateClick={(info) => {
             if (loaded) setEditor({ selectedDate: info.date });
           }}
           eventClick={(info) => {
             info.jsEvent.preventDefault();
+            if (info.event.extendedProps.birthday) {  // birthdays are edited in the section below
+              document.getElementById("calendar-birthdays")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              return;
+            }
             setEditor({
               entry: events.find((event) => event.id === info.event.id),
             });
@@ -249,7 +286,9 @@ export default function PlannerPage({ active }) {
             meridiem: "short",
           }}
           eventDidMount={(info) => {
-            info.el.title = `${info.event.extendedProps.type === "meeting" ? "Meeting" : "Task"}: ${info.event.title}`;
+            info.el.title = info.event.extendedProps.birthday
+              ? `Birthday: ${info.event.title.replace("🎂 ", "")}`
+              : `${info.event.extendedProps.type === "meeting" ? "Meeting" : "Task"}: ${info.event.title}`;
             info.el.setAttribute("role", "button");
             info.el.tabIndex = 0;
             info.el.addEventListener("keydown", (event) => {
@@ -260,6 +299,9 @@ export default function PlannerPage({ active }) {
             });
           }}
         />
+      </div>
+      <div className="calendar-birthdays" id="calendar-birthdays">
+        <AlarmsPage active={active} embedded onBirthdays={setBirthdays} />
       </div>
       {editor && (
         <EventEditor

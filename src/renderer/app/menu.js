@@ -1,6 +1,7 @@
 import {
   Activity,
   BookOpen,
+  Bot,
   CalendarDays,
   Headphones,
   LayoutDashboard,
@@ -15,7 +16,7 @@ export const menuSections = [
     items: [
       { id: "overview", label: "Overview", icon: LayoutDashboard, quick: true },
       { id: "activity", label: "Activity", icon: Activity, quick: true },
-      { id: "planner", label: "Reminders", icon: CalendarDays, quick: true },
+      { id: "planner", label: "Calendar", icon: CalendarDays, quick: true },  // tasks, meetings + birthdays
       { id: "notes", label: "Notes", icon: NotebookPen, quick: true },
       {
         id: "documentation",
@@ -25,6 +26,11 @@ export const menuSections = [
       },
       { id: "settings", label: "Settings", icon: Settings2, quick: true },
     ],
+  },
+  {
+    label: "DEVICES",
+    ariaLabel: "Device navigation",
+    items: [{ id: "buddy", label: "JS Buddy", icon: Bot, quick: true }],
   },
   {
     label: "LISTENING",

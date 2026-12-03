@@ -1,4 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { reportMusic } from "../lib/buddyMusic";
+import {
+  browserCanPlay,
+  mediaErrorMessage,
+  playErrorMessage,
+  unsupportedFormatMessage,
+} from "../lib/audioErrors";
 import {
   Heart,
   ListMusic,
@@ -13,6 +20,7 @@ import {
   MAX_AUDIO_BYTES,
   deleteLibraryFile,
   isAudioFile,
+  AUDIO_ACCEPT,
   loadLibraryFile,
   loadLibraryFiles,
   saveAudioFile,
@@ -196,9 +204,18 @@ export default function MusicPage({ preferences }) {
     }
   }, [library, ready]);
 
+  // Revoke a blob URL only after <audio> has switched to the next one. Revoking it while the
+  // element is still loading it makes Chrome report a bogus "format error" (NotSupportedError).
+  useEffect(() => {
+    if (!audioSource) return undefined;
+    return () => URL.revokeObjectURL(audioSource);
+  }, [audioSource]);
+
+  const reloadAttempted = useRef(false);
+
   useEffect(() => {
     let cancelled = false;
-    let objectUrl;
+    reloadAttempted.current = false;
     setPlaying(false);
     setAudioSource("");
     if (!activeTrack || activeTrack.type !== "local") return () => {};
@@ -211,18 +228,36 @@ export default function MusicPage({ preferences }) {
           );
           return;
         }
-        objectUrl = URL.createObjectURL(file);
-        setAudioSource(objectUrl);
-        setMessage(`Ready to play ${activeTrack.name}`);
+        setAudioSource(URL.createObjectURL(file));
+        setMessage(
+          browserCanPlay(file.type)
+            ? `Ready to play ${activeTrack.name}`
+            : unsupportedFormatMessage(activeTrack.name),
+        );
       })
       .catch((error) => {
         if (!cancelled) setMessage(`Could not load track: ${error.message}`);
       });
     return () => {
       cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [activeTrack]);
+
+  // One automatic retry with a fresh blob URL before showing an error.
+  async function recoverFromAudioError(element) {
+    if (!activeTrack || activeTrack.type !== "local" || element.error?.code === 1) return;
+    if (!reloadAttempted.current) {
+      reloadAttempted.current = true;
+      const file = await loadLibraryFile(activeTrack.id).catch(() => null);
+      if (file) {
+        setAudioSource(URL.createObjectURL(file));
+        setMessage(`Reloaded ${activeTrack.name} - press Play again.`);
+        return;
+      }
+    }
+    const reason = mediaErrorMessage(element, activeTrack.name);
+    if (reason) setMessage(reason);
+  }
 
   useEffect(() => {
     if (audio.current) audio.current.volume = (music.volume ?? 55) / 100;
@@ -250,13 +285,19 @@ export default function MusicPage({ preferences }) {
     const files = Array.from(event.target.files ?? []);
     event.target.value = "";
     const audioFiles = files.filter(isAudioFile);
+    const otherAudio = files.filter(
+      (file) => !isAudioFile(file) && (file.type.startsWith("audio/") || /\.(aac|flac|m4a|ogg|opus|webm|wma|aiff?)$/i.test(file.name)),
+    ).length;
+    const otherNote = otherAudio
+      ? ` ${otherAudio} file(s) in other formats skipped - only MP3 and WAV are supported.`
+      : "";
     const oversized = audioFiles.filter((file) => file.size > MAX_AUDIO_BYTES);
     const accepted = audioFiles.filter((file) => file.size <= MAX_AUDIO_BYTES);
     if (!accepted.length) {
       setMessage(
         oversized.length
           ? "Audio files must be smaller than 100 MB each."
-          : "No supported audio files found in that folder.",
+          : `No MP3 or WAV files found in that folder.${otherNote}`,
       );
       return;
     }
@@ -282,7 +323,7 @@ export default function MusicPage({ preferences }) {
         );
       });
       setMessage(
-        `${accepted.length} audio ${accepted.length === 1 ? "file" : "files"} added to your local library.${oversized.length ? ` ${oversized.length} oversized file(s) skipped.` : ""}`,
+        `${accepted.length} audio ${accepted.length === 1 ? "file" : "files"} added to your local library.${oversized.length ? ` ${oversized.length} oversized file(s) skipped.` : ""}${otherNote}`,
       );
     } catch (error) {
       setMessage(`Could not import folder: ${error.message}`);
@@ -430,8 +471,10 @@ export default function MusicPage({ preferences }) {
         window.dispatchEvent(
           new CustomEvent("music:other-play", { detail: "page" }),
         );
-      } catch {
-        setMessage("This audio format could not be played by the browser.");
+      } catch (error) {
+        if (error?.name === "NotSupportedError") return recoverFromAudioError(audio.current);
+        const reason = playErrorMessage(error, audio.current, activeTrack?.name);
+        if (reason) setMessage(reason);
       }
     } else {
       audio.current.pause();
@@ -480,7 +523,7 @@ export default function MusicPage({ preferences }) {
               ref={picker}
               className="sr-only"
               type="file"
-              accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac,.opus,.webm"
+              accept={AUDIO_ACCEPT}
               multiple
               webkitdirectory=""
               aria-label="Choose a music folder"
@@ -617,12 +660,20 @@ export default function MusicPage({ preferences }) {
                   ref={audio}
                   src={audioSource || undefined}
                   preload="metadata"
+                  onError={(event) => recoverFromAudioError(event.currentTarget)}
                   onPlay={() => {
                     setPlaying(true);
                     setMessage("Now playing.");
+                    reportMusic("page", true, activeTrack?.name);
                   }}
-                  onPause={() => setPlaying(false)}
-                  onEnded={() => setPlaying(false)}
+                  onPause={() => {
+                    setPlaying(false);
+                    reportMusic("page", false);
+                  }}
+                  onEnded={() => {
+                    setPlaying(false);
+                    reportMusic("page", false);
+                  }}
                 />
                 <div className="music-player-controls">
                   <button
