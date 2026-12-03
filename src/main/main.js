@@ -89,7 +89,7 @@ function scheduleWeatherShow() {
 function scheduleFaceCycle() {
   clearInterval(faceCycleTimer);
   const { faceCycleMoods, faceCycleSeconds } = deskBuddy.publicConfig();
-  if (!faceCycleMoods.length) return;
+  if (!faceCycleMoods.length || !faceCycleSeconds) return;
   faceCycleTimer = setInterval(() => { if (!quitting) deskBuddy.faceCycleStep(); }, faceCycleSeconds * 1000);
 }
 

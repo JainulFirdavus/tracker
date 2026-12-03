@@ -1,0 +1,86 @@
+[
+  {
+    "id": "aurora",
+    "name": "Aurora",
+    "layout": "digital",
+    "accent": "#7cf3d1",
+    "text": "#ffffff",
+    "weather": true,
+    "reminder": true,
+    "seconds": true,
+    "file": "aurora.png",
+    "credit": "Original JS Buddy design (free to use)"
+  },
+  {
+    "id": "ivory",
+    "name": "Ivory",
+    "layout": "analog",
+    "accent": "#c8102e",
+    "text": "#1f2933",
+    "weather": true,
+    "reminder": true,
+    "seconds": true,
+    "file": "ivory.png",
+    "credit": "Original JS Buddy design (free to use)"
+  },
+  {
+    "id": "neon",
+    "name": "Neon",
+    "layout": "digital-top",
+    "accent": "#ff3df0",
+    "text": "#eafcff",
+    "weather": true,
+    "reminder": true,
+    "seconds": true,
+    "file": "neon.png",
+    "credit": "Original JS Buddy design (free to use)"
+  },
+  {
+    "id": "ocean",
+    "name": "Ocean",
+    "layout": "analog",
+    "accent": "#ffcc33",
+    "text": "#e8f7ff",
+    "weather": true,
+    "reminder": true,
+    "seconds": true,
+    "file": "ocean.png",
+    "credit": "Original JS Buddy design (free to use)"
+  },
+  {
+    "id": "sunset",
+    "name": "Sunset",
+    "layout": "minimal",
+    "accent": "#ffd9a8",
+    "text": "#ffffff",
+    "weather": true,
+    "reminder": true,
+    "seconds": true,
+    "file": "sunset.png",
+    "credit": "Original JS Buddy design (free to use)"
+  },
+  {
+    "id": "carbon",
+    "name": "Carbon",
+    "layout": "analog",
+    "accent": "#ff7a1a",
+    "text": "#f4f4f4",
+    "weather": true,
+    "reminder": true,
+    "seconds": true,
+    "file": "carbon.png",
+    "credit": "Original JS Buddy design (free to use)"
+  },
+  {
+    "id": "flip",
+    "name": "Flip",
+    "layout": "flip",
+    "accent": "#ffe08a",
+    "text": "#ffffff",
+    "weather": true,
+    "reminder": true,
+    "seconds": true,
+    "file": "flip.png",
+    "credit": "Original JS Buddy design (free to use)"
+  }
+]
